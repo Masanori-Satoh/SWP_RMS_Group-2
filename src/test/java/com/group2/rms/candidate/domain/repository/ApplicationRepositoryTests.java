@@ -1,7 +1,8 @@
 package com.group2.rms.candidate.domain.repository;
 
-import com.group2.rms.candidate.domain.entity.Application;
-import com.group2.rms.candidate.domain.entity.Candidate;
+import com.group2.rms.candidate.entity.Application;
+import com.group2.rms.candidate.entity.Candidate;
+import com.group2.rms.candidate.repository.ApplicationRepository;
 import com.group2.rms.jobposting.entity.JobPosting;
 import com.group2.rms.jobposting.service.JobPostingAccess;
 import com.group2.rms.requisition.entity.JobRequisition;
@@ -22,6 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,7 +83,9 @@ class ApplicationRepositoryTests {
         return requisitions.saveAndFlush(JobRequisition.builder().title("IT-AR Backend")
                 .originalRequisition(original).numberOfPositions(1).employmentType("Full-time")
                 .workModel("On-site").jobDescription("Integration-test responsibilities")
-                .requirementDetails("Integration-test requirements").approvalStatus(RequisitionAccess.STATUS_APPROVED)
+                .requirementDetails("Integration-test requirements")
+                .expectedStaffingDate(LocalDate.now().plusDays(30))
+                .approvalStatus(RequisitionAccess.STATUS_APPROVED)
                 .hiringManager(hiringManager).department(department).build());
     }
 

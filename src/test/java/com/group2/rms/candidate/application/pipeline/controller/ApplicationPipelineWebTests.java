@@ -1,23 +1,24 @@
 package com.group2.rms.candidate.application.pipeline.controller;
 
-import com.group2.rms.candidate.application.pipeline.dto.ApplicationDetailResponse;
-import com.group2.rms.candidate.application.pipeline.dto.ApplicationListResponse;
-import com.group2.rms.candidate.application.pipeline.dto.ApplicationPipelineResponse;
-import com.group2.rms.candidate.application.pipeline.dto.ApplicationReviewRequest;
-import com.group2.rms.candidate.application.pipeline.dto.ApplicationSearch;
-import com.group2.rms.candidate.application.pipeline.dto.JobPostingOption;
-import com.group2.rms.candidate.application.pipeline.exception.ApplicationReviewException;
-import com.group2.rms.candidate.infra.cv.ApplicationCv;
-import com.group2.rms.candidate.application.pipeline.service.ApplicationPipelineService;
-import com.group2.rms.candidate.application.pipeline.service.ApplicationReviewService;
-import com.group2.rms.candidate.domain.rule.ApplicationStage;
-import com.group2.rms.candidate.domain.rule.ApplicationStatusLabels;
-import com.group2.rms.candidate.talentpool.service.RecruitmentEmailService;
-import com.group2.rms.candidate.talentpool.controller.TalentPoolController;
-import com.group2.rms.candidate.talentpool.service.TalentPoolService;
-import com.group2.rms.candidate.talentpool.dto.*;
-import com.group2.rms.candidate.talentpool.exception.RecruitmentEmailException;
-import com.group2.rms.candidate.talentpool.exception.TalentPoolException;
+import com.group2.rms.candidate.dto.ApplicationDetailResponse;
+import com.group2.rms.candidate.dto.ApplicationListResponse;
+import com.group2.rms.candidate.dto.ApplicationPipelineResponse;
+import com.group2.rms.candidate.dto.ApplicationReviewRequest;
+import com.group2.rms.candidate.dto.ApplicationSearch;
+import com.group2.rms.candidate.dto.JobPostingOption;
+import com.group2.rms.candidate.exception.ApplicationReviewException;
+import com.group2.rms.candidate.controller.ApplicationPipelineController;
+import com.group2.rms.candidate.storage.ApplicationCv;
+import com.group2.rms.candidate.service.ApplicationPipelineService;
+import com.group2.rms.candidate.service.ApplicationReviewService;
+import com.group2.rms.candidate.entity.ApplicationStage;
+import com.group2.rms.candidate.dto.ApplicationStatusLabels;
+import com.group2.rms.talentpool.dto.*;
+import com.group2.rms.talentpool.service.RecruitmentEmailService;
+import com.group2.rms.talentpool.controller.TalentPoolController;
+import com.group2.rms.talentpool.service.TalentPoolService;
+import com.group2.rms.talentpool.exception.RecruitmentEmailException;
+import com.group2.rms.talentpool.exception.TalentPoolException;
 import com.group2.rms.core.config.SecurityConfig;
 import com.group2.rms.core.exception.ResourceNotFoundException;
 import com.group2.rms.core.security.DatabaseUserDetailsService;
@@ -738,6 +739,25 @@ class ApplicationPipelineWebTests {
                 .andExpect(view().name("candidate/application-detail"))
                 .andExpect(content().string(containsString("Hồ sơ vừa được người khác xử lý.")))
                 .andExpect(content().string(containsString(">Thiếu kinh nghiệm</textarea>")));
+    }
+
+    /** RMS-041: đơn đã sang bước khác nên form duyệt không render; lỗi vẫn phải hiện (TC-REV-26, 29, 32, 33). */
+    @Test
+    void businessErrorShowsEvenWhenTheReviewFormIsNoLongerRendered() throws Exception {
+        String message = "Hồ sơ đang ở bước \"Chờ phỏng vấn\", không phải bước bạn duyệt. Vui lòng tải lại trang.";
+        when(reviewService.review(eq(298), any())).thenThrow(new ApplicationReviewException(null, message));
+        when(pipeline.detail(298)).thenReturn(detail(false, true, null, false, false));
+
+        MvcResult result = mvc.perform(post("/applications/298/review").with(as("hr_lan", "HR")).with(csrf())
+                        .param("decision", "Pass"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("candidate/application-detail"))
+                .andExpect(content().string(not(containsString("id=\"app-review-form\""))))
+                .andExpect(content().string(containsString("role=\"alert\"")))
+                .andReturn();
+        String html = result.getResponse().getContentAsString();
+        // đúng một lần: không lặp ở hai chỗ
+        assertEquals(1, html.split(java.util.regex.Pattern.quote("không phải bước bạn duyệt"), -1).length - 1);
     }
 
     @Test

@@ -13,8 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.group2.rms.candidate.domain.repository.ApplicationRepository.FORMAL_FILTER;
-
 /*
  * REPOSITORY: các danh sách ngắn trên dashboard nội bộ (chỉ đọc). Hàm đếm nằm ở InternalMetricsRepository.
  * Mỗi danh sách là 1 câu truy vấn (hoặc 1 câu + 1 câu IN cho cả danh sách), không tra từng dòng (§15.3).
@@ -251,18 +249,18 @@ public class DashboardListRepository {
 
     /** Số yêu cầu chờ duyệt và đang tuyển của từng phòng ban; nhiều nhất lên đầu. */
     public List<DepartmentRequisitionRow> openRequisitionsByDepartment() {
-        List<Object[]> rows = entityManager.createQuery("select d.departmentName, "
+        List<Object[]> rows = entityManager.createQuery("select d.departmentId, d.departmentName, "
                         + "sum(case when r.approvalStatus = :pending then 1 else 0 end), "
                         + "sum(case when r.approvalStatus = :approved then 1 else 0 end) "
                         + "from JobRequisition r join r.department d "
                         + "where r.approvalStatus in (:pending, :approved) "
-                        + "group by d.departmentName order by count(r) desc, d.departmentName asc", Object[].class)
+                        + "group by d.departmentId, d.departmentName order by count(r) desc, d.departmentName asc", Object[].class)
                 .setParameter("pending", JobRequisition.STATUS_PENDING_DIRECTOR)
                 .setParameter("approved", JobRequisition.STATUS_APPROVED)
                 .getResultList();
         List<DepartmentRequisitionRow> result = new ArrayList<>();
         for (Object[] row : rows) {
-            result.add(new DepartmentRequisitionRow((String) row[0], toLong(row[1]), toLong(row[2])));
+            result.add(new DepartmentRequisitionRow((Integer) row[0], (String) row[1], toLong(row[2]), toLong(row[3])));
         }
         return result;
     }
@@ -339,6 +337,6 @@ public class DashboardListRepository {
             BigDecimal proposedSalary, LocalDateTime waitingSince) {
     }
 
-    public record DepartmentRequisitionRow(String departmentName, long pending, long approved) {
+    public record DepartmentRequisitionRow(int departmentId, String departmentName, long pending, long approved) {
     }
 }
