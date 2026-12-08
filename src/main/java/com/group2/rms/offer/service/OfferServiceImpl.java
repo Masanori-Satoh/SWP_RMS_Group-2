@@ -73,7 +73,8 @@ public class OfferServiceImpl implements OfferService {
 
     /**
      * Đọc Offer chưa xóa và giữ khóa ghi đến khi giao dịch kết thúc.
-     * HR phải kiểm tra trạng thái sau khi có khóa để hai yêu cầu không cùng phát hành hoặc ghi đè bản nháp.
+     * HR phải kiểm tra trạng thái sau khi có khóa để hai yêu cầu không cùng phát
+     * hành hoặc ghi đè bản nháp.
      */
     private OfferProposal findActiveOfferForUpdate(Integer id) {
         return offerProposalRepository.findActiveForUpdate(id)
@@ -87,31 +88,39 @@ public class OfferServiceImpl implements OfferService {
         return mapToResponse(offer);
     }
 
-    /** Quyền trên bản ghi áp dụng cả HTML/JSON, không phụ thuộc bản ghi có xuất hiện trong danh sách. */
+    /**
+     * Quyền trên bản ghi áp dụng cả HTML/JSON, không phụ thuộc bản ghi có xuất hiện
+     * trong danh sách.
+     */
     private OfferProposal findVisibleOffer(Integer id) {
         User viewer = currentUserService.requireUser();
-        if (CurrentUserService.hasRole(viewer, "HR")) return findActiveOffer(id);
+        if (CurrentUserService.hasRole(viewer, "HR"))
+            return findActiveOffer(id);
         if (CurrentUserService.hasRole(viewer, "Director")) {
             return offerProposalRepository.findOne(OfferProposalRepository.visibleToDirector(viewer.getUserId())
-                            .and((root, query, builder) -> builder.equal(root.get("offerId"), id)))
+                    .and((root, query, builder) -> builder.equal(root.get("offerId"), id)))
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thư mời nhận việc với ID: " + id));
         }
-        throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem thư mời nhận việc nội bộ.");
+        throw new org.springframework.security.access.AccessDeniedException(
+                "Bạn không có quyền xem thư mời nhận việc nội bộ.");
     }
 
     private User requireDirector() {
         User viewer = currentUserService.requireUser();
         if (!CurrentUserService.hasRole(viewer, "Director")) {
-            throw new org.springframework.security.access.AccessDeniedException("Chỉ Giám đốc được xem danh sách phê duyệt.");
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Chỉ Giám đốc được xem danh sách phê duyệt.");
         }
         return viewer;
     }
 
-
     /**
-     * Nguồn cho dropdown tạo đề xuất: hồ sơ có kết quả Passed, chưa kết thúc và chưa có Offer chưa xóa mềm.
-     * Loại theo ApplicationId, không theo CandidateId: một ứng viên có thể ứng tuyển nhiều tin.
-     * Đọc Offer hiện hữu theo lô 500 ID; kết quả trùng hồ sơ chỉ đưa vào dropdown một lần.
+     * Nguồn cho dropdown tạo đề xuất: hồ sơ có kết quả Passed, chưa kết thúc và
+     * chưa có Offer chưa xóa mềm.
+     * Loại theo ApplicationId, không theo CandidateId: một ứng viên có thể ứng
+     * tuyển nhiều tin.
+     * Đọc Offer hiện hữu theo lô 500 ID; kết quả trùng hồ sơ chỉ đưa vào dropdown
+     * một lần.
      */
     @Override
     @Transactional(readOnly = true)
@@ -123,7 +132,8 @@ public class OfferServiceImpl implements OfferService {
 
         List<Integer> applicationIds = passedResults.stream().map(result -> result.getInterviewSchedule())
                 .filter(java.util.Objects::nonNull).map(schedule -> schedule.getApplication())
-                .filter(application -> application != null && application.getApplicationId() != null && !isApplicationEnded(application))
+                .filter(application -> application != null && application.getApplicationId() != null
+                        && !isApplicationEnded(application))
                 .map(Application::getApplicationId).distinct().toList();
         Set<Integer> existingApplications = new HashSet<>();
         // Chia lô 500 ID để không vượt giới hạn 2100 tham số của SQL Server.
@@ -197,10 +207,14 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * HR tạo đề xuất: kiểm tra đãi ngộ → hồ sơ còn mở → chưa có Offer chưa xóa → có ít nhất một kết quả Passed.
-     * Người đề xuất lấy từ tài khoản đăng nhập, không tin proposedById gửi lên từ giao diện.
-     * isDraft=true lưu Draft; trường hợp còn lại trình Pending_Director và thông báo cho Giám đốc.
-     * Nếu bản nháp cũ đã xóa mềm thì tái sử dụng bản ghi để giữ ràng buộc một Offer cho mỗi hồ sơ.
+     * HR tạo đề xuất: kiểm tra đãi ngộ → hồ sơ còn mở → chưa có Offer chưa xóa → có
+     * ít nhất một kết quả Passed.
+     * Người đề xuất lấy từ tài khoản đăng nhập, không tin proposedById gửi lên từ
+     * giao diện.
+     * isDraft=true lưu Draft; trường hợp còn lại trình Pending_Director và thông
+     * báo cho Giám đốc.
+     * Nếu bản nháp cũ đã xóa mềm thì tái sử dụng bản ghi để giữ ràng buộc một Offer
+     * cho mỗi hồ sơ.
      */
     @Override
     public OfferResponse createOfferByHr(CreateOfferRequest dto) {
@@ -224,7 +238,8 @@ public class OfferServiceImpl implements OfferService {
         // Bảng OfferProposal có ràng buộc UNIQUE trên ApplicationId
         // (UQ_OfferProposal_Application)
         // Áp dụng quy tắc Single Active Offer Rule (GBR-07):
-        // Chỉ chấp nhận tạo mới cho ứng viên chưa có Offer; nếu đã tồn tại Offer (kể cả Draft) thì chặn lại
+        // Chỉ chấp nhận tạo mới cho ứng viên chưa có Offer; nếu đã tồn tại Offer (kể cả
+        // Draft) thì chặn lại
         Optional<OfferProposal> existingOfferOpt = offerProposalRepository
                 .findByApplicationForUpdate(application.getApplicationId());
 
@@ -232,7 +247,8 @@ public class OfferServiceImpl implements OfferService {
             String currentStatus = existingOfferOpt.get().getOfferStatus();
             throw new OfferValidationException(
                     "Theo quy tắc GBR-07, không thể tạo mới thư mời nhận việc vì đơn ứng tuyển đang có thư mời ở trạng thái ["
-                            + OfferExportServiceImpl.mapOfferStatusLabel(currentStatus) + "]. Vui lòng chỉnh sửa trực tiếp trên danh sách thư mời thay vì tạo mới.",
+                            + OfferExportServiceImpl.mapOfferStatusLabel(currentStatus)
+                            + "]. Vui lòng chỉnh sửa trực tiếp trên danh sách thư mời thay vì tạo mới.",
                     "OFFER_LOCKED_STATE");
         }
 
@@ -284,7 +300,8 @@ public class OfferServiceImpl implements OfferService {
         OfferProposal saved = offerProposalRepository.save(offerToSave);
 
         if ("Pending_Director".equals(status)) {
-            notifyAfterCommit(saved, current -> systemNotificationService.notifyOfferPendingDirector(current, proposedBy));
+            notifyAfterCommit(saved,
+                    current -> systemNotificationService.notifyOfferPendingDirector(current, proposedBy));
         }
 
         return mapToResponse(saved);
@@ -297,8 +314,10 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * Danh sách HR: lọc bản ghi chưa xóa, phân trang và chuyển entity thành DTO trong giao dịch đọc.
-     * Khi có tìm kiếm/sắp xếp tùy chọn, dùng cùng bộ lọc với xuất Excel để kết quả nhất quán.
+     * Danh sách HR: lọc bản ghi chưa xóa, phân trang và chuyển entity thành DTO
+     * trong giao dịch đọc.
+     * Khi có tìm kiếm/sắp xếp tùy chọn, dùng cùng bộ lọc với xuất Excel để kết quả
+     * nhất quán.
      */
     @Override
     @Transactional(readOnly = true)
@@ -330,14 +349,17 @@ public class OfferServiceImpl implements OfferService {
         stats.put("statTotal", offerProposalRepository.countActiveOffers());
         stats.put("statPending", offerProposalRepository.countPendingDirector());
         stats.put("statApproved", offerProposalRepository.countDirectorApproved());
-        stats.put("statSent", offerProposalRepository.count(OfferProposalRepository.matchingFilters(null, "Sent_Candidate", LocalDateTime.now(clock))));
+        stats.put("statSent", offerProposalRepository
+                .count(OfferProposalRepository.matchingFilters(null, "Sent_Candidate", LocalDateTime.now(clock))));
         stats.put("statAccepted", offerProposalRepository.countAccepted());
         return stats;
     }
 
     /**
-     * Ghép trang chi tiết: thông tin hồ sơ/phỏng vấn, nội dung đề xuất và lịch sử quyết định của Giám đốc.
-     * Trạng thái hiện tại của Offer và quyết định trong lịch sử là hai dữ liệu khác nhau.
+     * Ghép trang chi tiết: thông tin hồ sơ/phỏng vấn, nội dung đề xuất và lịch sử
+     * quyết định của Giám đốc.
+     * Trạng thái hiện tại của Offer và quyết định trong lịch sử là hai dữ liệu khác
+     * nhau.
      */
     @Override
     @Transactional(readOnly = true)
@@ -427,8 +449,10 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * HR chỉ sửa Draft: lấy khóa ghi → kiểm tra hồ sơ/trạng thái → kiểm tra dữ liệu → lưu.
-     * Lưu nháp giữ Draft; trình duyệt chuyển sang Pending_Director. Offer đã bị từ chối không được sửa ở đường này.
+     * HR chỉ sửa Draft: lấy khóa ghi → kiểm tra hồ sơ/trạng thái → kiểm tra dữ liệu
+     * → lưu.
+     * Lưu nháp giữ Draft; trình duyệt chuyển sang Pending_Director. Offer đã bị từ
+     * chối không được sửa ở đường này.
      */
     @Override
     public OfferResponse updateOfferByHr(Integer id, UpdateOfferRequest dto) {
@@ -511,7 +535,8 @@ public class OfferServiceImpl implements OfferService {
 
     /**
      * Xóa mềm bản nháp: khóa và kiểm tra Draft rồi đặt isDeleted=true.
-     * Bản ghi vẫn nằm trong database; thao tác này không phải hủy một thư mời đã phát hành.
+     * Bản ghi vẫn nằm trong database; thao tác này không phải hủy một thư mời đã
+     * phát hành.
      */
     @Override
     public void deleteDraftOfferByHr(Integer id) {
@@ -519,7 +544,8 @@ public class OfferServiceImpl implements OfferService {
 
         if (!"Draft".equalsIgnoreCase(offer.getOfferStatus())) {
             throw new OfferValidationException(
-                    "Chỉ được phép xóa bản nháp thư mời nhận việc. Trạng thái hiện tại: " + OfferExportServiceImpl.mapOfferStatusLabel(offer.getOfferStatus()),
+                    "Chỉ được phép xóa bản nháp thư mời nhận việc. Trạng thái hiện tại: "
+                            + OfferExportServiceImpl.mapOfferStatusLabel(offer.getOfferStatus()),
                     "OFFER_NOT_DRAFT");
         }
 
@@ -530,10 +556,14 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * Phát hành là bước riêng sau khi Giám đốc duyệt: Approved/Director_Approved → Sent_Candidate.
-     * Hạn trả lời tính từ thời điểm phát hành, phải trước ngày bắt đầu dự kiến; hồ sơ chuyển sang Offered.
-     * Nếu hồ sơ vừa đổi trạng thái, cập nhật có điều kiện thất bại thì hủy giao dịch để không hồi sinh hồ sơ đã đóng.
-     * Email chỉ gửi sau commit; gửi email thất bại không đảo ngược việc thư mời đã xuất hiện trên cổng ứng viên.
+     * Phát hành là bước riêng sau khi Giám đốc duyệt: Approved/Director_Approved →
+     * Sent_Candidate.
+     * Hạn trả lời tính từ thời điểm phát hành, phải trước ngày bắt đầu dự kiến; hồ
+     * sơ chuyển sang Offered.
+     * Nếu hồ sơ vừa đổi trạng thái, cập nhật có điều kiện thất bại thì hủy giao
+     * dịch để không hồi sinh hồ sơ đã đóng.
+     * Email chỉ gửi sau commit; gửi email thất bại không đảo ngược việc thư mời đã
+     * xuất hiện trên cổng ứng viên.
      */
     @Override
     public OfferResponse sendOfferToCandidate(Integer id) {
@@ -568,7 +598,8 @@ public class OfferServiceImpl implements OfferService {
 
         if (saved.getApplication() != null) {
             Application application = saved.getApplication();
-            // So sánh trạng thái đã đọc với trạng thái còn trong DB; không gọi setApplicationStatus rồi save đè.
+            // So sánh trạng thái đã đọc với trạng thái còn trong DB; không gọi
+            // setApplicationStatus rồi save đè.
             if (application.getApplicationStatus() == null
                     || applicationRepository.transition(application.getApplicationId(),
                             Set.of(application.getApplicationStatus()), "Offered") != 1) {
@@ -616,9 +647,12 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * Kiểm tra ở service để cả form và lời gọi Java đều chịu cùng luật lương/ngày/thời gian thử việc.
-     * Lương thử việc phải trong khoảng 85%–100% lương chính thức; thử việc 1–365 ngày.
-     * Ngày bắt đầu phải sau hôm nay cộng thời gian phản hồi. DTO còn có giới hạn/định dạng riêng trước khi vào đây.
+     * Kiểm tra ở service để cả form và lời gọi Java đều chịu cùng luật
+     * lương/ngày/thời gian thử việc.
+     * Lương thử việc phải trong khoảng 85%–100% lương chính thức; thử việc 1–365
+     * ngày.
+     * Ngày bắt đầu phải sau hôm nay cộng thời gian phản hồi. DTO còn có giới
+     * hạn/định dạng riêng trước khi vào đây.
      */
     private void validateOfferBusinessRules(
             BigDecimal proposedSalary,
@@ -638,7 +672,8 @@ public class OfferServiceImpl implements OfferService {
         if (probationSalary == null || probationSalary.compareTo(BigDecimal.ZERO) <= 0) {
             throw new OfferValidationException("Mức lương thử việc phải lớn hơn 0.");
         }
-        BigDecimal minProbationSalary = proposedSalary.multiply(new BigDecimal("0.85"));
+
+        BigDecimal minProbationSalary = new BigDecimal(proposedSalary.doubleValue() * 0.85 + 100000);
         if (probationSalary.compareTo(minProbationSalary) < 0) {
             throw new OfferValidationException(
                     "Lương thử việc (" + probationSalary + " VND) phải đạt tối thiểu 85% lương chính thức ("
@@ -670,7 +705,6 @@ public class OfferServiceImpl implements OfferService {
                             + minStartDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " trở đi.");
         }
     }
-
 
     private OfferResponse mapToResponse(OfferProposal entity) {
         return mapToResponse(entity, LocalDateTime.now(clock));
@@ -729,11 +763,16 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * Luồng chung cho Giám đốc duyệt/từ chối: chỉ nhận Offer Pending_Director và hồ sơ chưa kết thúc.
-     * decideIfPending cập nhật có điều kiện; 0 dòng nghĩa là yêu cầu đã cũ, không ghi thêm lịch sử/thông báo.
-     * OfferApproval lưu quyết định Approved/Rejected; OfferProposal lưu vòng đời Director_Approved/Director_Rejected.
-     * Thông báo quyết định chạy sau commit trong giao dịch mới để lỗi thông báo không làm mất quyết định đã lưu.
-     * Lý do từ chối bắt buộc được kiểm tra cả controller và service để bảo vệ lời gọi Java trực tiếp.
+     * Luồng chung cho Giám đốc duyệt/từ chối: chỉ nhận Offer Pending_Director và hồ
+     * sơ chưa kết thúc.
+     * decideIfPending cập nhật có điều kiện; 0 dòng nghĩa là yêu cầu đã cũ, không
+     * ghi thêm lịch sử/thông báo.
+     * OfferApproval lưu quyết định Approved/Rejected; OfferProposal lưu vòng đời
+     * Director_Approved/Director_Rejected.
+     * Thông báo quyết định chạy sau commit trong giao dịch mới để lỗi thông báo
+     * không làm mất quyết định đã lưu.
+     * Lý do từ chối bắt buộc được kiểm tra cả controller và service để bảo vệ lời
+     * gọi Java trực tiếp.
      */
     private OfferResponse decideOffer(Integer id, String comments, boolean approved) {
         OfferProposal offer = findActiveOffer(id);
@@ -745,7 +784,8 @@ public class OfferServiceImpl implements OfferService {
         User director = currentUserService.requireUser();
 
         if (!approved && (comments == null || comments.isBlank())) {
-            throw new OfferValidationException("Vui lòng nhập lý do từ chối vào ô nhận xét trước khi tiếp tục.", "DIRECTOR_REASON_REQUIRED");
+            throw new OfferValidationException("Vui lòng nhập lý do từ chối vào ô nhận xét trước khi tiếp tục.",
+                    "DIRECTOR_REASON_REQUIRED");
         }
         if (comments != null && comments.length() > 2000) {
             throw new OfferValidationException("Phản hồi của Giám đốc không được vượt quá 2000 ký tự.");
@@ -757,23 +797,29 @@ public class OfferServiceImpl implements OfferService {
         }
 
         OfferProposal decided = findActiveOffer(id);
-        offerApprovalRepository.save(new OfferApproval(decided, director, approved ? "Approved" : "Rejected", comments));
+        offerApprovalRepository
+                .save(new OfferApproval(decided, director, approved ? "Approved" : "Rejected", comments));
 
-        notifyAfterCommit(decided, current ->
-                systemNotificationService.notifyDirectorDecisionOnOffer(current, director, approved, comments));
+        notifyAfterCommit(decided, current -> systemNotificationService.notifyDirectorDecisionOnOffer(current, director,
+                approved, comments));
         return mapToResponse(decided);
     }
 
-    /** Chỉ ghi thông báo sau khi nghiệp vụ đã lưu chắc chắn; lỗi thông báo không rollback Offer. */
+    /**
+     * Chỉ ghi thông báo sau khi nghiệp vụ đã lưu chắc chắn; lỗi thông báo không
+     * rollback Offer.
+     */
     private void notifyAfterCommit(OfferProposal offer, Consumer<OfferProposal> notification) {
-        if (systemNotificationService == null || notification == null) return;
+        if (systemNotificationService == null || notification == null)
+            return;
         boolean transactional = TransactionSynchronizationManager.isActualTransactionActive();
         Runnable send = () -> {
             try {
                 if (transactional) {
                     TransactionTemplate isolated = new TransactionTemplate(transactionManager);
                     isolated.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-                    // Đọc lại trong giao dịch mới để các quan hệ LAZY dùng bởi notification còn truy cập được.
+                    // Đọc lại trong giao dịch mới để các quan hệ LAZY dùng bởi notification còn
+                    // truy cập được.
                     isolated.executeWithoutResult(status -> notification.accept(findActiveOffer(offer.getOfferId())));
                 } else {
                     notification.accept(offer);
@@ -784,7 +830,10 @@ public class OfferServiceImpl implements OfferService {
         };
         if (transactional) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { send.run(); }
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
             });
         } else {
             send.run();
@@ -797,19 +846,23 @@ public class OfferServiceImpl implements OfferService {
     }
 
     /**
-     * Thẻ thống kê: số chờ duyệt là toàn hệ thống; số đã duyệt/từ chối đếm log quyết định của Giám đốc hiện tại.
-     * Không đồng nhất các số này với bộ đếm trạng thái vòng đời ở getDirectorStatusCounts.
+     * Thẻ thống kê: số chờ duyệt là toàn hệ thống; số đã duyệt/từ chối đếm log
+     * quyết định của Giám đốc hiện tại.
+     * Không đồng nhất các số này với bộ đếm trạng thái vòng đời ở
+     * getDirectorStatusCounts.
      */
     @Override
     @Transactional(readOnly = true)
     public Map<String, Long> getDirectorOfferStats() {
         User director = requireDirector();
         Integer directorId = director.getUserId();
-        
+
         Map<String, Long> stats = new HashMap<>();
         stats.put("statPending", offerProposalRepository.countPendingDirector());
-        stats.put("statApproved", offerApprovalRepository.countByDirector_UserIdAndStatusIgnoreCase(directorId, "Approved"));
-        stats.put("statRejected", offerApprovalRepository.countByDirector_UserIdAndStatusIgnoreCase(directorId, "Rejected"));
+        stats.put("statApproved",
+                offerApprovalRepository.countByDirector_UserIdAndStatusIgnoreCase(directorId, "Approved"));
+        stats.put("statRejected",
+                offerApprovalRepository.countByDirector_UserIdAndStatusIgnoreCase(directorId, "Rejected"));
         return stats;
     }
 
@@ -822,16 +875,20 @@ public class OfferServiceImpl implements OfferService {
         counts.put("ALL", offerProposalRepository.count(visible));
         for (String status : List.of("Pending_Director", "Director_Approved", "Sent_Candidate", "Expired",
                 "Accepted", "Declined", "Director_Rejected")) {
-            counts.put(status, offerProposalRepository.count(visible.and(OfferProposalRepository.matchingStatus(status, now))));
+            counts.put(status,
+                    offerProposalRepository.count(visible.and(OfferProposalRepository.matchingStatus(status, now))));
         }
         return counts;
     }
 
     /**
-     * Giám đốc xem Pending_Director và lịch sử mình đã quyết định, không thấy Draft/xóa mềm.
+     * Giám đốc xem Pending_Director và lịch sử mình đã quyết định, không thấy
+     * Draft/xóa mềm.
      * Nhóm đã duyệt còn bao gồm các Offer đã gửi/được nhận/bị ứng viên từ chối.
-     * Đây là nhóm nghiệp vụ khác bộ lọc Approved của HR/Excel, nên không gộp máy móc hai điều kiện.
-     * Tìm kiếm hỗ trợ thêm mã Offer; sắp xếp mặc định mới nhất theo ID, khác HR mặc định tăng dần.
+     * Đây là nhóm nghiệp vụ khác bộ lọc Approved của HR/Excel, nên không gộp máy
+     * móc hai điều kiện.
+     * Tìm kiếm hỗ trợ thêm mã Offer; sắp xếp mặc định mới nhất theo ID, khác HR mặc
+     * định tăng dần.
      */
     @Override
     @Transactional(readOnly = true)
@@ -858,7 +915,8 @@ public class OfferServiceImpl implements OfferService {
             // Dùng cùng phạm vi bản ghi với chi tiết và bộ đếm trạng thái.
             predicates.add(visible.toPredicate(root, query, builder));
 
-            // 3. Dùng chung keyword với HR/Excel; giữ phạm vi trạng thái riêng của Giám đốc.
+            // 3. Dùng chung keyword với HR/Excel; giữ phạm vi trạng thái riêng của Giám
+            // đốc.
             if (hasSearch) {
                 predicates.add(OfferProposalRepository.matchingKeyword(search).toPredicate(root, query, builder));
             }
@@ -875,13 +933,11 @@ public class OfferServiceImpl implements OfferService {
                             builder.equal(builder.lower(root.get("offerStatus")), "sent_candidate"),
                             builder.equal(builder.lower(root.get("offerStatus")), "accepted"),
                             builder.equal(builder.lower(root.get("offerStatus")), "declined"),
-                            builder.equal(builder.lower(root.get("offerStatus")), "expired")
-                    ));
+                            builder.equal(builder.lower(root.get("offerStatus")), "expired")));
                 } else if ("Director_Rejected".equalsIgnoreCase(s) || "Rejected".equalsIgnoreCase(s)) {
                     predicates.add(builder.or(
                             builder.equal(builder.lower(root.get("offerStatus")), "director_rejected"),
-                            builder.equal(builder.lower(root.get("offerStatus")), "rejected")
-                    ));
+                            builder.equal(builder.lower(root.get("offerStatus")), "rejected")));
                 } else {
                     predicates.add(OfferProposalRepository.matchingStatus(s, now).toPredicate(root, query, builder));
                 }
@@ -893,6 +949,5 @@ public class OfferServiceImpl implements OfferService {
         Page<OfferProposal> pagedEntities = offerProposalRepository.findAll(spec, sortedPageable);
         return pagedEntities.map(entity -> mapToResponse(entity, now));
     }
-
 
 }

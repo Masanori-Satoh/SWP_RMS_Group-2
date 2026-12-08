@@ -139,8 +139,8 @@ public class TalentPoolService {
         }
         return new TalentPoolDetailResponse(candidateResponse(candidate), candidate.isPotential(),
                 notesFor(id), poolApplications.findPreviousCvByCandidateId(id).stream()
-                .map(this::cvDetail)
-                .toList(),
+                        .map(this::cvDetail)
+                        .toList(),
                 candidate.getDateOfBirth(), candidate.getGender(), candidate.getAddress(),
                 candidate.getCandidateSource(), candidate.getLinkedInUrl(), candidate.getPortfolioUrl());
     }
@@ -803,7 +803,7 @@ public class TalentPoolService {
         return new TalentPoolCvResponse(a.getApplicationId(), a.getJobPosting().getPostingTitle(),
                 a.getSubmissionDate(), department, employmentType,
                 a.getApplicationStatus()); // dunglt bổ sung: Withdrawn nằm ngay trong trạng thái, không cần tra
-        // AuditLog
+                                           // AuditLog
     }
 
     private TalentPoolCandidateResponse candidateResponse(Candidate c) {
